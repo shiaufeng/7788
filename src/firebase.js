@@ -3,12 +3,12 @@ import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  apiKey: 'AIzaSyATvUaNIYdtvo5NlsI4TdZiuyaiDYDdn6U',
+  authDomain: 'adjas-7a67b.firebaseapp.com',
+  projectId: 'adjas-7a67b',
+  storageBucket: 'adjas-7a67b.firebasestorage.app',
+  messagingSenderId: '812415973407',
+  appId: '1:812415973407:web:1624d11fb0afb1becebd2a',
 };
 
 export const app = initializeApp(firebaseConfig);
