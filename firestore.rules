@@ -1,0 +1,117 @@
+rules_version = '2';
+
+// 分組系統 Firestore 安全規則
+// 重點：
+// 1. 只有通過 Email 驗證（或 Google 登入）的使用者可以讀寫
+// 2. 只有活動建立者（老師）可以管理活動與組別
+// 3. 學生只能修改「自己的」選組資料，且組別人數必須同步 +1 / -1，不可超過上限
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function me() { return request.auth.uid; }
+
+    function activityPath(aid) { return /databases/$(database)/documents/activities/$(aid); }
+    function groupPath(aid, gid) { return /databases/$(database)/documents/activities/$(aid)/groups/$(gid); }
+    function memberPath(aid, uid) { return /databases/$(database)/documents/activities/$(aid)/members/$(uid); }
+
+    function activity(aid) { return get(activityPath(aid)).data; }
+    function isOwner(aid) { return verified() && activity(aid).ownerId == me(); }
+    function isMember(aid) { return verified() && exists(memberPath(aid, me())); }
+
+    // 活動開放中，而且還沒過截止時間
+    function isOpen(aid) {
+      let a = activity(aid);
+      return a.status == 'open' && (a.deadline == null || request.time < a.deadline);
+    }
+
+    // 學生換組時，舊組 -1、新組 +1 必須在同一個交易裡完成
+    function groupMoveValid(aid, oldG, newG) {
+      return (oldG == null
+                || getAfter(groupPath(aid, oldG)).data.memberCount == get(groupPath(aid, oldG)).data.memberCount - 1)
+          && (newG == null
+                || (exists(groupPath(aid, newG))
+                    && getAfter(groupPath(aid, newG)).data.memberCount == get(groupPath(aid, newG)).data.memberCount + 1));
+    }
+
+    function studentSelfUpdate(aid) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let changed = after.diff(before).affectedKeys();
+      return changed.hasOnly(['groupId', 'name', 'studentId', 'updatedAt'])
+          && (!changed.hasAny(['groupId'])
+                || (isOpen(aid) && groupMoveValid(aid, before.groupId, after.groupId)));
+    }
+
+    // 學生加入或離開某組時，只能改 memberCount，且要和自己的成員資料一致
+    function studentCountChange(aid, gid) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let m = memberPath(aid, me());
+      return verified() && isOpen(aid)
+          && after.diff(before).affectedKeys().hasOnly(['memberCount'])
+          && exists(m)
+          && (
+            (after.memberCount == before.memberCount + 1
+              && after.memberCount <= before.capacity
+              && get(m).data.groupId != gid
+              && getAfter(m).data.groupId == gid)
+            ||
+            (after.memberCount == before.memberCount - 1
+              && after.memberCount >= 0
+              && get(m).data.groupId == gid
+              && getAfter(m).data.groupId != gid)
+          );
+    }
+
+    // 使用者個人資料
+    match /users/{userId} {
+      allow read, write: if verified() && userId == me();
+
+      // 我參加過的活動（首頁列表用）
+      match /joined/{aid} {
+        allow read, write: if verified() && userId == me();
+      }
+    }
+
+    // 活動代碼 → 活動 ID 對照表
+    match /joinCodes/{code} {
+      allow get: if verified();
+      allow create: if verified() && request.resource.data.ownerId == me();
+      allow delete: if verified() && resource.data.ownerId == me();
+    }
+
+    match /activities/{aid} {
+      allow get: if verified();
+      allow list: if verified() && resource.data.ownerId == me();
+      allow create: if verified()
+                    && request.resource.data.ownerId == me()
+                    && request.resource.data.status == 'open';
+      allow update: if verified()
+                    && resource.data.ownerId == me()
+                    && request.resource.data.ownerId == me();
+      allow delete: if verified() && resource.data.ownerId == me();
+
+      match /groups/{gid} {
+        allow read: if isOwner(aid) || isMember(aid);
+        allow create, delete: if isOwner(aid);
+        allow update: if isOwner(aid) || studentCountChange(aid, gid);
+      }
+
+      match /members/{memberId} {
+        allow read: if verified() && (memberId == me() || isOwner(aid) || isMember(aid));
+        allow create: if verified()
+                      && memberId == me()
+                      && isOpen(aid)
+                      && request.resource.data.uid == me()
+                      && request.resource.data.groupId == null
+                      && request.resource.data.studentId is string
+                      && request.resource.data.studentId.size() > 0;
+        allow update: if isOwner(aid)
+                      || (verified() && memberId == me() && studentSelfUpdate(aid));
+        allow delete: if isOwner(aid);
+      }
+    }
+  }
+}
