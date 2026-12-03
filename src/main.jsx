@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
+// 使用 HashRouter（網址會像 /7788/#/join/ABC123），GitHub Pages 不需要額外設定就能支援重新整理與 QR Code 連結
+import { HashRouter as BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './AuthContext';
 import App from './App';
 import './styles.css';

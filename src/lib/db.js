@@ -20,7 +20,7 @@ export function isActivityOpen(activity) {
 }
 
 export function joinUrl(code) {
-  return `${window.location.origin}/join/${code}`;
+  return `${window.location.origin}${window.location.pathname}#/join/${code}`;
 }
 
 // ---------- 個人資料 ----------

@@ -4,7 +4,7 @@
 
 - 前端：React + Vite + React Router
 - 後端：Firebase（Authentication、Firestore、Hosting）
-- 部署：推送到 GitHub `main` 分支 → GitHub Actions 自動部署到 Firebase Hosting
+- 部署：推送到 GitHub `main` 分支 → GitHub Actions 自動編譯並部署到 GitHub Pages
 
 > 這是一個**獨立的系統**，請建立新的 Firebase 專案，不要和其他系統共用。
 
@@ -74,27 +74,23 @@ firebase deploy --only firestore:rules
 
 之後每次修改 `firestore.rules` 都要重新執行這行。
 
-## 四、GitHub 自動部署
+## 四、部署到 GitHub Pages
 
-1. 在 GitHub 建立新的 repository，把這個專案推上去
-2. 產生部署用的服務帳戶金鑰，最簡單的方式是在專案資料夾執行：
-   ```bash
-   firebase init hosting:github
-   ```
-   它會自動在 GitHub repo 建立一個名為 `FIREBASE_SERVICE_ACCOUNT_你的專案ID` 的 secret。
-   問到要不要建立 workflow 檔案時選 **No**（專案已經附好 `.github/workflows/deploy.yml`）。
-   問到是否覆寫 `firebase.json` 時也選 **No**。
-3. 打開 `.github/workflows/deploy.yml`，把 `secrets.FIREBASE_SERVICE_ACCOUNT` 改成上一步產生的 secret 名稱
-4. GitHub repo → Settings → Secrets and variables → Actions，新增以下 secrets（值同 `.env.local`）：
+不要把原始碼直接當網頁上傳，GitHub 會自動幫你編譯後再發布。
+
+1. 把**整個專案資料夾**推到 GitHub repo（要包含 `.github` 資料夾，但 `node_modules` 和 `.env.local` 不用上傳）
+2. repo → **Settings → Secrets and variables → Actions** → New repository secret，新增以下 6 個（值同 `.env.local`）：
    - `VITE_FIREBASE_API_KEY`
    - `VITE_FIREBASE_AUTH_DOMAIN`
    - `VITE_FIREBASE_PROJECT_ID`
    - `VITE_FIREBASE_STORAGE_BUCKET`
    - `VITE_FIREBASE_MESSAGING_SENDER_ID`
    - `VITE_FIREBASE_APP_ID`
-5. 推送到 `main` 分支，就會自動部署到 `https://你的專案ID.web.app`
+3. repo → **Settings → Pages** → Build and deployment 的 Source 選 **GitHub Actions**
+4. Firebase 主控台 → Authentication → 設定 → **授權網域** → 新增 `你的帳號.github.io`（不用加路徑）
+5. 推送到 `main` 分支，或到 **Actions** 分頁手動執行「Deploy to GitHub Pages」，完成後網址是 `https://你的帳號.github.io/repo名稱/`
 
-也可以手動部署：`npm run build && firebase deploy --only hosting`
+網址格式會像 `https://你的帳號.github.io/repo名稱/#/join/ABC123`（中間有 `#`），這是為了讓 GitHub Pages 能正確處理 QR Code 連結和重新整理。
 
 ---
 
